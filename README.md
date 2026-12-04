@@ -8,6 +8,13 @@ An altered stereo delay for Akai MPC / Force standalone, by Fullban. Built with 
 
 Four modes (Analogue, Tape, Lo-Fi, Reverse) with **Time, Sync** (tempo divisions), **Repeats** (up to runaway feedback), **Tone, Degrade, Spread, Mix** and a **Tails** switch that lets echoes ring out or cuts them with the input. Nine factory presets.
 
+### New in 1.6.2
+* New skin: brass knobs over the guitar-and-carriage photos, lit Mode buttons, a slide Tails switch, a Sync drop-down with the current tempo under it, and an ECHO VU meter.
+* **Silent when idle**: the tape/analogue hiss now follows the sound, so Undertow makes no noise of its own when nothing is playing.
+* **Output** knob (-12 to +12 dB, default +6 dB, with a soft ceiling so it cannot clip) and a **Noise** knob for the hiss level (50 % = as before).
+* Lo-Fi uses a mu-law style crush, so fading echoes keep their shape instead of breaking into crackle.
+* Built with MPC Plugin SDK 1.2. Old projects load as before (new parameters are appended).
+
 Inspired by the general idea of "altered delay" pedals (a DigiTech Obscura-style feature set). It is an original implementation and is **not affiliated with or endorsed by DigiTech/HARMAN or anyone else**.
 
 ## Install
@@ -29,3 +36,5 @@ release/build.sh
 ## Licence
 
 MIT, see `LICENSE`; SDK files see `LICENSE-SDK` and `THIRD_PARTY.md`.
+
+Made by Fullban · built with Claude

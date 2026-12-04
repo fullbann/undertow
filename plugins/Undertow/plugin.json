@@ -1,7 +1,7 @@
 {
   "name": "Undertow",
   "manufacturer": "Fullban",
-  "version": "1.5.0",
+  "version": "1.6.2",
   "kind": "effect",
   "uid": "FEYY",
   "numInputs": 2,
@@ -12,5 +12,34 @@
   "description": "Altered delay with Analogue, Tape, Lo-Fi and Reverse modes, degrading repeats, runaway feedback and tempo sync.",
   "author": "Fullban",
   "url": "https://github.com/fullbann/undertow",
-  "license": "MIT"
+  "license": "MIT",
+  "shortName": "Undertow",
+  "knobs": [
+    {
+      "parameter": 2,
+      "label": "Time"
+    },
+    {
+      "parameter": 4,
+      "label": "Repeats"
+    },
+    {
+      "parameter": 0,
+      "label": "Mix"
+    }
+  ],
+  "shiftKnobs": [
+    {
+      "parameter": 1,
+      "label": "Mode"
+    },
+    {
+      "parameter": 6,
+      "label": "Degrade"
+    },
+    {
+      "parameter": 5,
+      "label": "Tone"
+    }
+  ]
 }

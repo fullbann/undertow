@@ -19,6 +19,7 @@
 //
 // Parameters (order is permanent once users have projects):
 //   0 Mix  1 Mode  2 Time  3 Sync  4 Repeats  5 Tone  6 Degrade  7 Spread  8 Tails
+//   9 Output (dB, 1.6)  10 Echo level (read-only, drives the VU meter, 1.6)  11 Noise (hiss level, 1.6.1)
 
 #include "mpc_plugin.h"
 #include "dsp/math.h"
@@ -35,7 +36,7 @@ using namespace mpc::dsp;
 class Undertow : public mpc::Plugin
 {
 public:
-    enum ParamIndex { kMix = 0, kMode, kTime, kSync, kRepeats, kTone, kDegrade, kSpread, kTails, kNumParams };
+    enum ParamIndex { kMix = 0, kMode, kTime, kSync, kRepeats, kTone, kDegrade, kSpread, kTails, kOutput, kEcho, kNoise, kTempo, kNumParams };
     enum Mode { kAnalogue = 0, kTape, kLoFi, kReverse, kNumModes };
 
     static mpc::PluginInfo makeInfo()
@@ -44,7 +45,7 @@ public:
         i.name = "Undertow";
         i.vendor = "Fullban";
         i.uniqueId = MPC_FOURCC('F', 'E', 'Y', 'Y');   // == "uid" in plugin.json
-        i.version = 1050;
+        i.version = 1062;
         i.isInstrument = false;
         i.numInputs = 2;
         i.numOutputs = 2;
@@ -66,6 +67,18 @@ public:
         addParam(floatParam ("degrade", "Degrade", 0.0f, 100.0f, 40.0f, "%", 0));
         addParam(floatParam ("spread",  "Spread",  0.0f, 100.0f, 25.0f, "%", 0));
         addParam(boolParam  ("tails",   "Tails",   true));
+        addParam(floatParam ("output",  "Output",  -12.0f, 12.0f, 6.0f, "dB", 1));   // 1.6: level out (was a fixed +6 dB in 1.5.1)
+        {   // 1.6: read-only echo level for the VU meter; the plugin writes it, the user does not
+            mpc::Param m = floatParam("echolevel", "Echo Level", 0.0f, 100.0f, 0.0f, "%", 0);
+            m.automatable = false;
+            addParam(m);
+        }
+        addParam(floatParam ("noise",   "Noise",   0.0f, 100.0f, 50.0f, "%", 0));   // 1.6.1: tape/analogue hiss level (50 % = as before, 0 = none)
+        {   // 1.6.2: read-only - the tempo the MPC gives the plugin (Sync follows it)
+            mpc::Param t = floatParam("tempo", "Tempo", 0.0f, 300.0f, 120.0f, "", 1);
+            t.automatable = false;
+            addParam(t);
+        }
         if (numParams() != kNumParams) mpc::log("Undertow: parameter count mismatch");
 
         //                              mix mode  time  sync rep tone deg spread tails
@@ -94,6 +107,8 @@ public:
         tone_.setTime(40.0f, sampleRate);
         spread_.setTime(40.0f, sampleRate);
         gate_.setTime(40.0f, sampleRate);
+        out_.setTime(30.0f, sampleRate);
+        for (int c = 0; c < 2; ++c) loFiLp_[c].setCutoff(7000.0f, sampleRate);
         reset();
     }
 
@@ -102,9 +117,10 @@ public:
         dl_[0].reset(); dl_[1].reset();
         for (int c = 0; c < 2; ++c)
         {
-            lp1_[c].reset(); lp2_[c].reset(); hissLp_[c].reset();
+            lp1_[c].reset(); lp2_[c].reset(); hissLp_[c].reset(); loFiLp_[c].reset();
             held_[c] = 0.0f; wetPrev_[c] = 0.0f;
         }
+        hissEnv_ = 0.0f; vuEnv_ = 0.0f; out_.snap(std::pow(10.0f, get(kOutput) / 20.0f));
         holdCount_ = 0; silent_ = 0; cleared_ = false; gate_.snap(1.0f);
         wowPh_ = 0.0f; flutPh_ = 0.31f; revPh_ = 0.0f;
         time_.snap(time_.target());
@@ -113,6 +129,15 @@ public:
         deg_.snap(get(kDegrade) * 0.01f);
         tone_.snap(get(kTone) * 0.01f);
         spread_.snap(get(kSpread) * 0.01f);
+    }
+
+    // Output shows its sign: "+6.0 dB" / "-3.5 dB" / "0.0 dB"
+    bool formatValue(int index, float plain, std::string& out) override
+    {
+        if (index == kEcho) { out = "live"; return true; }   // read-only meter
+        if (index == kTempo) { char t[24]; std::snprintf(t, sizeof(t), "%.1f BPM", plain); out = t; return true; }
+        if (index != kOutput) return false;
+        char b[24]; std::snprintf(b, sizeof(b), plain > 0.049f ? "+%.1f" : "%.1f", plain); out = b; return true;
     }
 
     void process(mpc::ProcessContext& ctx) override
@@ -138,12 +163,16 @@ public:
         spread_.setTarget(get(kSpread) * 0.01f);
         // Repeats 0..100% -> feedback 0..1.06 (past 1.0 = self-oscillation, kept bounded by the limiter)
         fb_.setTarget(repeats * 1.06f);
+        out_.setTarget(std::pow(10.0f, get(kOutput) / 20.0f));
+        float vuPeak = 0.0f;
 
         const float* inL = ctx.inputs[0];
         const float* inR = ctx.numInputs > 1 ? ctx.inputs[1] : ctx.inputs[0];
         float* outL = ctx.outputs[0];
         float* outR = ctx.numOutputs > 1 ? ctx.outputs[1] : ctx.outputs[0];
 
+        const float hissRel = std::exp(-1.0f / (0.30f * sr));
+        const float noiseK = 2.0f * get(kNoise) * 0.01f;   // 50 % = 1.0 (the 1.5 level), 100 % = twice   // 1.5.1: hiss follows the sound, 0.3 s fall
         const float wowInc  = 0.55f / sr;     // slow wobble ~0.55 Hz
         const float flutInc = 6.7f / sr;      // flutter ~6.7 Hz
 
@@ -178,6 +207,7 @@ public:
 
             float dry[2] = { inL[i], inR[i] };
             float tap[2], wet[2], wo[2];
+            float hissAmt = 0.0f;
 
             for (int c = 0; c < 2; ++c)
             {
@@ -196,15 +226,33 @@ public:
                 else
                     tap[c] = dl_[c].readLinear(dc + mod);
 
+                // 1.5.1: the hiss is only there while there is sound (input or echoes), so a quiet
+                // Undertow is truly silent instead of a constant low noise. Loop gain of the key < 1.
+                if (c == 0)
+                {
+                    float lv = std::fabs(dry[0]); const float l1 = std::fabs(dry[1]); if (l1 > lv) lv = l1;
+                    const float tl = std::fabs(tap[0]); if (tl > lv) lv = tl;
+                    hissEnv_ = lv > hissEnv_ ? lv : hissEnv_ * hissRel;
+                    hissAmt = hissEnv_ * 30.0f; if (hissAmt > 1.0f) hissAmt = 1.0f;
+                }
+
                 // ----- mode colouring (this is what each repeat goes through) -----
                 float x = tap[c];
                 if (mode == kLoFi)
                 {
                     const int period = 1 + (int)(deg * 10.0f);              // 1..11 -> 48k .. ~4.4k
-                    if (holdCount_ == 0) held_[c] = x;                      // sample & hold
-                    const float levels = std::pow(2.0f, 12.0f - 7.0f * deg); // 12 -> 5 bits
-                    const float q = std::floor(held_[c] * levels + 0.5f) / levels;
-                    x = q;
+                    if (holdCount_ == 0)
+                    {
+                        // 1.6.2: mu-law style bit crush (like the old 8/12-bit samplers): quiet echoes keep their shape
+                        // instead of breaking into crackle as they fade; loud ones still get the grit.
+                        const float levels = std::pow(2.0f, 12.0f - 7.0f * deg);   // 12 -> 5 bits
+                        const float a = std::fabs(x) > 1.0f ? 1.0f : std::fabs(x);
+                        const float cmp = std::log1p(kMu * a) * kInvLogMu;              // 0..1
+                        const float qc = std::floor(cmp * levels + 0.5f) / levels;
+                        const float e = std::expm1(qc * kLogMu) * (1.0f / kMu);
+                        held_[c] = x < 0.0f ? -e : e;
+                    }
+                    x = loFiLp_[c].process(held_[c]);                         // soften the stair steps (no clicks)
                     if (c == 1) { if (++holdCount_ >= period) holdCount_ = 0; }
                 }
                 else if (mode == kTape || mode == kAnalogue)
@@ -215,7 +263,7 @@ public:
                 }
                 // hiss grows with Degrade (not in Lo-Fi)
                 if (mode != kLoFi)
-                    x += hissLp_[c].process(noise_.process()) * (0.0006f + 0.006f * deg * deg);
+                    x += hissLp_[c].process(noise_.process()) * (0.0006f + 0.006f * deg * deg) * hissAmt * noiseK;
 
                 x = lp1_[c].process(x);
                 lp1_[c].setCoeff(a);
@@ -247,12 +295,33 @@ public:
             if (!tails && !cleared_ && silent_ > clearLimit) { dl_[0].reset(); dl_[1].reset(); cleared_ = true; }
 
             const float wg = mix * 1.2f * gg;
-            outL[i] = dry[0] + wo[0] * wg;
-            outR[i] = dry[1] + wo[1] * wg;
+            // Output level (1.6; default +6 dB), with a soft ceiling so it cannot clip past 0 dB
+            const float og = out_.process();
+            outL[i] = softCeil(og * (dry[0] + wo[0] * wg));
+            outR[i] = softCeil(og * (dry[1] + wo[1] * wg));
+            const float ea = std::fabs(wo[0] * wg * og), eb = std::fabs(wo[1] * wg * og);
+            if (ea > vuPeak) vuPeak = ea;
+            if (eb > vuPeak) vuPeak = eb;
         }
+        // VU meter (echoes only): -20..+3 dB on the dial = 0..1, needle falls back gently
+        vuEnv_ = vuPeak > vuEnv_ ? vuPeak : vuEnv_ * 0.85f;
+        const float db = 20.0f * std::log10(vuEnv_ + 1.0e-6f);
+        setNormalised(kEcho, mpc::clamp((db + 20.0f) * (1.0f / 23.0f), 0.0f, 1.0f));
+        setNormalised(kTempo, mpc::clamp((float)ctx.transport.bpm / 300.0f, 0.0f, 1.0f));
     }
 
 private:
+    static inline float softCeil(float x)   // straight up to 0.7, then bends smoothly towards 1.0
+    {
+        const float a = std::fabs(x);
+        if (a <= 0.7f) return x;
+        const float y = 0.7f + 0.3f * fastTanh((a - 0.7f) * (1.0f / 0.3f));
+        return x < 0.0f ? -y : y;
+    }
+    float hissEnv_ = 0.0f, vuEnv_ = 0.0f;
+    static constexpr float kMu = 255.0f, kLogMu = 5.5451774f /* ln(256) */, kInvLogMu = 1.0f / 5.5451774f;
+    OnePoleLP loFiLp_[2];
+    Smoother out_;
     float sr_ = 44100.0f;
     DelayLine dl_[2];
     OnePoleLP lp1_[2], lp2_[2], hissLp_[2];
