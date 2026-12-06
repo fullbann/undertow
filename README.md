@@ -1,10 +1,10 @@
-[Undertow-1.5.0-mpc-armv7.zip](https://github.com/user-attachments/files/34873621/Undertow-1.5.0-mpc-armv7.zip)
-[Undertow-1.5.0-mpc-aarch64.zip](https://github.com/user-attachments/files/34873620/Undertow-1.5.0-mpc-aarch64.zip)
+**[Download the latest release](https://github.com/fullbann/undertow/releases/latest)**
+
 # Undertow
 
 An altered stereo delay for Akai MPC / Force standalone, by Fullban. Built with the MPC Plugin SDK.
 
-![Undertow skin](docs/catalog-thumbnail.png)
+![Undertow 1.6.2 on an MPC XL](docs/screenshot-xl.png)
 
 Four modes (Analogue, Tape, Lo-Fi, Reverse) with **Time, Sync** (tempo divisions), **Repeats** (up to runaway feedback), **Tone, Degrade, Spread, Mix** and a **Tails** switch that lets echoes ring out or cuts them with the input. Nine factory presets.
 
