@@ -4,6 +4,8 @@
 
 **Presets in the MPC's PRESET menu, in folders (new in 1.6.3).** The factory presets also come as MPC preset files (`Presets/NNN-Folder-Name.xpl`), so they show in the MPC's own PRESET menu sorted into folders, as well as on the plugin's own screen. On its first load the plugin points these files at wherever it was installed, so they work from an SD card, the SSD or internal storage. Restart the MPC once after installing so it finds them.
 
+![Undertow presets in the MPC's PRESET menu](docs/screen-presets.png)
+
 
 An altered stereo delay for Akai MPC / Force standalone, by Fullban. Built with the MPC Plugin SDK.
 
