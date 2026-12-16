@@ -1,0 +1,139 @@
+{
+  "presets": [
+    {
+      "name": "Analogue Echo",
+      "values": {
+        "mix": 38.0,
+        "mode": "Analogue",
+        "time": 320.0,
+        "sync": "Free",
+        "repeats": 40.0,
+        "tone": 55.0,
+        "degrade": 25.0,
+        "spread": 20.0,
+        "tails": true
+      },
+      "folder": "Analogue"
+    },
+    {
+      "name": "Slapback",
+      "values": {
+        "mix": 32.0,
+        "mode": "Analogue",
+        "time": 90.0,
+        "sync": "Free",
+        "repeats": 14.0,
+        "tone": 60.0,
+        "degrade": 20.0,
+        "spread": 10.0,
+        "tails": true
+      },
+      "folder": "Analogue"
+    },
+    {
+      "name": "Murky Dub",
+      "values": {
+        "mix": 40.0,
+        "mode": "Analogue",
+        "time": 500.0,
+        "sync": "1/4",
+        "repeats": 66.0,
+        "tone": 25.0,
+        "degrade": 50.0,
+        "spread": 50.0,
+        "tails": true
+      },
+      "folder": "Analogue"
+    },
+    {
+      "name": "Dark Tape",
+      "values": {
+        "mix": 38.0,
+        "mode": "Tape",
+        "time": 380.0,
+        "sync": "Free",
+        "repeats": 45.0,
+        "tone": 45.0,
+        "degrade": 40.0,
+        "spread": 25.0,
+        "tails": true
+      },
+      "folder": "Tape"
+    },
+    {
+      "name": "Runaway Tape",
+      "values": {
+        "mix": 40.0,
+        "mode": "Tape",
+        "time": 450.0,
+        "sync": "Free",
+        "repeats": 96.0,
+        "tone": 40.0,
+        "degrade": 60.0,
+        "spread": 40.0,
+        "tails": true
+      },
+      "folder": "Tape"
+    },
+    {
+      "name": "Lo-Fi Bounce",
+      "values": {
+        "mix": 40.0,
+        "mode": "Lo-Fi",
+        "time": 400.0,
+        "sync": "1/8",
+        "repeats": 50.0,
+        "tone": 55.0,
+        "degrade": 55.0,
+        "spread": 30.0,
+        "tails": true
+      },
+      "folder": "Lo-Fi"
+    },
+    {
+      "name": "Crushed Echo",
+      "values": {
+        "mix": 36.0,
+        "mode": "Lo-Fi",
+        "time": 250.0,
+        "sync": "Free",
+        "repeats": 55.0,
+        "tone": 50.0,
+        "degrade": 80.0,
+        "spread": 25.0,
+        "tails": true
+      },
+      "folder": "Lo-Fi"
+    },
+    {
+      "name": "Backwards",
+      "values": {
+        "mix": 42.0,
+        "mode": "Reverse",
+        "time": 600.0,
+        "sync": "Free",
+        "repeats": 35.0,
+        "tone": 55.0,
+        "degrade": 25.0,
+        "spread": 30.0,
+        "tails": true
+      },
+      "folder": "Reverse"
+    },
+    {
+      "name": "Reverse Sync",
+      "values": {
+        "mix": 40.0,
+        "mode": "Reverse",
+        "time": 500.0,
+        "sync": "1/4",
+        "repeats": 40.0,
+        "tone": 60.0,
+        "degrade": 30.0,
+        "spread": 40.0,
+        "tails": true
+      },
+      "folder": "Reverse"
+    }
+  ]
+}
